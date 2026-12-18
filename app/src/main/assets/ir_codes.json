@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "address": "E0E0",
+  "note": "Samsung32 codes for Samsung TVs. Every code here is the address E0E0 followed by a command byte and its inverse. They are published, widely used Samsung TV codes, but none of them has been tested against a CU7000. Edit this file to change a default; the app also lets you override any code at runtime without a rebuild.",
+  "categories": [
+    {
+      "id": "power",
+      "title": "Power and input",
+      "buttons": [
+        { "id": "power", "label": "Power", "code": "E0E040BF", "icon": "POWER", "hold": false },
+        { "id": "source", "label": "Source", "code": "E0E0807F", "icon": "SOURCE", "hold": false },
+        { "id": "mute", "label": "Mute", "code": "E0E0F00F", "icon": "MUTE", "hold": false }
+      ]
+    },
+    {
+      "id": "volume_channel",
+      "title": "Volume and channel",
+      "buttons": [
+        { "id": "volume_up", "label": "Vol +", "code": "E0E0E01F", "icon": "VOLUME_UP", "hold": true },
+        { "id": "volume_down", "label": "Vol -", "code": "E0E0D02F", "icon": "VOLUME_DOWN", "hold": true },
+        { "id": "channel_up", "label": "Ch +", "code": "E0E048B7", "icon": "CHANNEL_UP", "hold": true },
+        { "id": "channel_down", "label": "Ch -", "code": "E0E008F7", "icon": "CHANNEL_DOWN", "hold": true }
+      ]
+    },
+    {
+      "id": "dpad",
+      "title": "Navigation",
+      "buttons": [
+        { "id": "up", "label": "Up", "code": "E0E006F9", "icon": "UP", "hold": true },
+        { "id": "down", "label": "Down", "code": "E0E08679", "icon": "DOWN", "hold": true },
+        { "id": "left", "label": "Left", "code": "E0E0A659", "icon": "LEFT", "hold": true },
+        { "id": "right", "label": "Right", "code": "E0E046B9", "icon": "RIGHT", "hold": true },
+        { "id": "ok", "label": "OK", "code": "E0E016E9", "icon": "OK", "hold": false }
+      ]
+    },
+    {
+      "id": "menu",
+      "title": "Menus",
+      "buttons": [
+        { "id": "back", "label": "Back", "code": "E0E01AE5", "icon": "BACK", "hold": false },
+        { "id": "exit", "label": "Exit", "code": "E0E0B44B", "icon": "EXIT", "hold": false },
+        { "id": "menu", "label": "Menu", "code": "E0E058A7", "icon": "MENU", "hold": false },
+        { "id": "home", "label": "Home", "code": "E0E09E61", "icon": "HOME", "hold": false },
+        { "id": "info", "label": "Info", "code": "E0E0F807", "icon": "INFO", "hold": false },
+        { "id": "guide", "label": "Guide", "code": "E0E0F20D", "icon": "GUIDE", "hold": false },
+        { "id": "tools", "label": "Tools", "code": "E0E0D22D", "icon": "TOOLS", "hold": false }
+      ]
+    },
+    {
+      "id": "digits",
+      "title": "Numbers",
+      "buttons": [
+        { "id": "digit_0", "label": "0", "code": "E0E08877", "icon": "DIGIT", "hold": false },
+        { "id": "digit_1", "label": "1", "code": "E0E020DF", "icon": "DIGIT", "hold": false },
+        { "id": "digit_2", "label": "2", "code": "E0E0A05F", "icon": "DIGIT", "hold": false },
+        { "id": "digit_3", "label": "3", "code": "E0E0609F", "icon": "DIGIT", "hold": false },
+        { "id": "digit_4", "label": "4", "code": "E0E010EF", "icon": "DIGIT", "hold": false },
+        { "id": "digit_5", "label": "5", "code": "E0E0906F", "icon": "DIGIT", "hold": false },
+        { "id": "digit_6", "label": "6", "code": "E0E050AF", "icon": "DIGIT", "hold": false },
+        { "id": "digit_7", "label": "7", "code": "E0E030CF", "icon": "DIGIT", "hold": false },
+        { "id": "digit_8", "label": "8", "code": "E0E0B04F", "icon": "DIGIT", "hold": false },
+        { "id": "digit_9", "label": "9", "code": "E0E0708F", "icon": "DIGIT", "hold": false }
+      ]
+    },
+    {
+      "id": "media",
+      "title": "Playback",
+      "buttons": [
+        { "id": "play", "label": "Play", "code": "E0E0E21D", "icon": "PLAY", "hold": false },
+        { "id": "pause", "label": "Pause", "code": "E0E052AD", "icon": "PAUSE", "hold": false },
+        { "id": "stop", "label": "Stop", "code": "E0E0629D", "icon": "STOP", "hold": false },
+        { "id": "rewind", "label": "Rewind", "code": "E0E0A25D", "icon": "REWIND", "hold": true },
+        { "id": "fast_forward", "label": "Forward", "code": "E0E012ED", "icon": "FORWARD", "hold": true }
+      ]
+    },
+    {
+      "id": "colors",
+      "title": "Colour keys",
+      "buttons": [
+        { "id": "red", "label": "Red", "code": "E0E036C9", "icon": "RED", "hold": false },
+        { "id": "green", "label": "Green", "code": "E0E028D7", "icon": "GREEN", "hold": false },
+        { "id": "yellow", "label": "Yellow", "code": "E0E0A857", "icon": "YELLOW", "hold": false },
+        { "id": "blue", "label": "Blue", "code": "E0E06897", "icon": "BLUE", "hold": false }
+      ]
+    }
+  ]
+}
