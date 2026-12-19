@@ -19,6 +19,17 @@ data class KeyBox(
     val bottom: Float get() = y + h
 }
 
+/** The remote has two editable canvases: the main screen and the More Keys screen. */
+enum class LayoutPage(val key: String) {
+    MAIN("main"),
+    MORE("more");
+
+    companion object {
+        fun fromKey(value: String?): LayoutPage =
+            entries.firstOrNull { it.key.equals(value, ignoreCase = true) } ?: MAIN
+    }
+}
+
 /** The arrangement of the remote's keys. Missing ids fall back to the default box. */
 @Serializable
 data class RemoteLayout(val items: List<KeyBox> = emptyList()) {
@@ -62,13 +73,41 @@ object RemoteKeys {
     const val DIGITS = "key_digits"
     const val MORE = "key_more"
 
-    val all = listOf(
+    // The More Keys page. Every one of these is a normal, editable key.
+    const val RED = "red"
+    const val GREEN = "green"
+    const val YELLOW = "yellow"
+    const val BLUE = "blue"
+    const val REWIND = "rewind"
+    const val PLAY = "play"
+    const val PAUSE = "pause"
+    const val STOP = "stop"
+    const val FORWARD = "fast_forward"
+    const val INFO = "info"
+    const val GUIDE = "guide"
+    const val TOOLS = "tools"
+    const val EXIT = "exit"
+
+    /** Keys on the remote's first screen. */
+    val main = listOf(
         POWER, SOURCE, MUTE, ROCKER_VOL, DPAD, ROCKER_CH,
         BACK, HOME, MENU, DIGITS, MORE
     )
 
+    /** Keys on the More Keys screen. */
+    val more = listOf(
+        RED, GREEN, YELLOW, BLUE,
+        REWIND, PLAY, PAUSE, STOP, FORWARD,
+        INFO, GUIDE, TOOLS, EXIT
+    )
+
+    val all = main + more
+
     /** Composite keys are drawn as one unit, so they are dragged as one unit. */
     fun isComposite(id: String): Boolean = id == ROCKER_VOL || id == ROCKER_CH || id == DPAD
+
+    /** The page a key belongs to, used to pick the right saved arrangement. */
+    fun pageOf(id: String): LayoutPage = if (id in more) LayoutPage.MORE else LayoutPage.MAIN
 }
 
 /**
@@ -131,4 +170,34 @@ object DefaultLayouts {
 
     fun forOrientation(landscape: Boolean): RemoteLayout =
         if (landscape) landscape() else portrait()
+
+    /** Four colour keys, five transport keys and four info keys, all on one canvas. */
+    fun moreKeys(landscape: Boolean): RemoteLayout {
+        val items = mutableListOf<KeyBox>()
+        if (landscape) {
+            val colours = listOf(RemoteKeys.RED, RemoteKeys.GREEN, RemoteKeys.YELLOW, RemoteKeys.BLUE)
+            items += row(colours.map { it to 1f }, 0.02f, 0.30f, gap = 0.03f)
+            val transport = listOf(
+                RemoteKeys.REWIND, RemoteKeys.PLAY, RemoteKeys.PAUSE,
+                RemoteKeys.STOP, RemoteKeys.FORWARD
+            )
+            items += row(transport.map { it to 1f }, 0.36f, 0.26f, gap = 0.03f)
+            val info = listOf(RemoteKeys.INFO, RemoteKeys.GUIDE, RemoteKeys.TOOLS, RemoteKeys.EXIT)
+            items += row(info.map { it to 1f }, 0.66f, 0.26f, gap = 0.03f)
+        } else {
+            val colours = listOf(RemoteKeys.RED, RemoteKeys.GREEN, RemoteKeys.YELLOW, RemoteKeys.BLUE)
+            items += row(colours.map { it to 1f }, 0.06f, 0.20f)
+            val transport = listOf(
+                RemoteKeys.REWIND, RemoteKeys.PLAY, RemoteKeys.PAUSE,
+                RemoteKeys.STOP, RemoteKeys.FORWARD
+            )
+            items += row(transport.map { it to 1f }, 0.34f, 0.16f)
+            val info = listOf(RemoteKeys.INFO, RemoteKeys.GUIDE, RemoteKeys.TOOLS, RemoteKeys.EXIT)
+            items += row(info.map { it to 1f }, 0.58f, 0.16f)
+        }
+        return RemoteLayout(items)
+    }
+
+    fun forPage(page: LayoutPage, landscape: Boolean): RemoteLayout =
+        if (page == LayoutPage.MORE) moreKeys(landscape) else forOrientation(landscape)
 }

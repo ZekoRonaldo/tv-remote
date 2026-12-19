@@ -57,25 +57,25 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         .map { preferences -> decodeLayouts(preferences[Keys.layouts]) }
         .stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
-    suspend fun setLayout(theme: RemoteTheme, landscape: Boolean, layout: RemoteLayout) {
+    suspend fun setLayout(theme: RemoteTheme, landscape: Boolean, page: LayoutPage, layout: RemoteLayout) {
         dataStore.edit { preferences ->
             val current = decodeLayouts(preferences[Keys.layouts]).toMutableMap()
-            current[layoutKey(theme, landscape)] = layout
+            current[layoutKey(theme, landscape, page)] = layout
             preferences[Keys.layouts] = encodeLayouts(current)
         }
     }
 
-    suspend fun clearLayout(theme: RemoteTheme, landscape: Boolean) {
+    suspend fun clearLayout(theme: RemoteTheme, landscape: Boolean, page: LayoutPage) {
         dataStore.edit { preferences ->
             val current = decodeLayouts(preferences[Keys.layouts]).toMutableMap()
-            current.remove(layoutKey(theme, landscape))
+            current.remove(layoutKey(theme, landscape, page))
             preferences[Keys.layouts] = encodeLayouts(current)
         }
     }
 
     companion object {
-        fun layoutKey(theme: RemoteTheme, landscape: Boolean): String =
-            theme.name + if (landscape) ":landscape" else ":portrait"
+        fun layoutKey(theme: RemoteTheme, landscape: Boolean, page: LayoutPage): String =
+            theme.name + (if (landscape) ":landscape" else ":portrait") + ":" + page.key
 
         private fun encodeLayouts(layouts: Map<String, RemoteLayout>): String =
             layouts.entries.joinToString(separator = "\n") { (key, layout) ->

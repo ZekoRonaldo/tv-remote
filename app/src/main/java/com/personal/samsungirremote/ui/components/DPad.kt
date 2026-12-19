@@ -31,7 +31,8 @@ fun DPad(
     onRelease: () -> Unit,
     ringLook: KeyLook? = null,
     arrowLook: KeyLook? = null,
-    okLook: KeyLook? = null
+    okLook: KeyLook? = null,
+    enabled: Boolean = true
 ) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val diameter = if (maxWidth < maxHeight) maxWidth else maxHeight
@@ -60,9 +61,9 @@ fun DPad(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                DirectionKey("Up", ButtonIcon.UP, arrow, onDirectionPress, onRelease, arrowLook)
+                DirectionKey("Up", ButtonIcon.UP, arrow, onDirectionPress, onRelease, arrowLook, enabled)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    DirectionKey("Left", ButtonIcon.LEFT, arrow, onDirectionPress, onRelease, arrowLook)
+                    DirectionKey("Left", ButtonIcon.LEFT, arrow, onDirectionPress, onRelease, arrowLook, enabled)
                     KeyButton(
                         label = "OK",
                         onPressStart = { onDirectionPress("ok") },
@@ -73,11 +74,12 @@ fun DPad(
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         labelStyleIsSmall = true,
                         onPressEnd = onRelease,
+                        enabled = enabled,
                         look = okLook
                     )
-                    DirectionKey("Right", ButtonIcon.RIGHT, arrow, onDirectionPress, onRelease, arrowLook)
+                    DirectionKey("Right", ButtonIcon.RIGHT, arrow, onDirectionPress, onRelease, arrowLook, enabled)
                 }
-                DirectionKey("Down", ButtonIcon.DOWN, arrow, onDirectionPress, onRelease, arrowLook)
+                DirectionKey("Down", ButtonIcon.DOWN, arrow, onDirectionPress, onRelease, arrowLook, enabled)
             }
         }
     }
@@ -90,7 +92,8 @@ private fun DirectionKey(
     size: androidx.compose.ui.unit.Dp,
     onDirectionPress: (String) -> Unit,
     onRelease: () -> Unit,
-    look: KeyLook?
+    look: KeyLook?,
+    enabled: Boolean
 ) {
     KeyButton(
         label = label,
@@ -101,6 +104,7 @@ private fun DirectionKey(
         minHeight = 0.dp,
         showLabel = false,
         onPressEnd = onRelease,
+        enabled = enabled,
         look = look
     )
 }

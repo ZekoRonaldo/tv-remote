@@ -27,7 +27,8 @@ fun Rocker(
     onDownPress: () -> Unit,
     onRelease: () -> Unit,
     containerLook: KeyLook? = null,
-    keyLook: KeyLook? = null
+    keyLook: KeyLook? = null,
+    enabled: Boolean = true
 ) {
     val shape = containerLook?.shape ?: RoundedCornerShape(50)
     Column(
@@ -50,6 +51,7 @@ fun Rocker(
             minHeight = 0.dp,
             labelStyleIsSmall = true,
             onPressEnd = onRelease,
+            enabled = enabled,
             look = keyLook
         )
         KeyButton(
@@ -63,6 +65,7 @@ fun Rocker(
             minHeight = 0.dp,
             labelStyleIsSmall = true,
             onPressEnd = onRelease,
+            enabled = enabled,
             look = keyLook
         )
     }

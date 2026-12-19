@@ -1,62 +1,58 @@
 package com.personal.samsungirremote.ui
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.content.res.Configuration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.personal.samsungirremote.data.AppSettings
-import com.personal.samsungirremote.data.ButtonIcon
-import com.personal.samsungirremote.data.KeyBox
-import com.personal.samsungirremote.data.RemoteKeys
 import com.personal.samsungirremote.data.DefaultLayouts
+import com.personal.samsungirremote.data.LayoutPage
+import com.personal.samsungirremote.data.RemoteKeys
 import com.personal.samsungirremote.data.RemoteLayout
 import com.personal.samsungirremote.data.SettingsRepository
 import com.personal.samsungirremote.ir.HoldRepeater
-import com.personal.samsungirremote.ui.components.DPad
 import com.personal.samsungirremote.ui.components.KeyButton
-import com.personal.samsungirremote.ui.components.Rocker
+import com.personal.samsungirremote.ui.remote.EditableCanvas
+import com.personal.samsungirremote.ui.remote.RemoteKeyView
 import com.personal.samsungirremote.ui.theme.RemoteThemeBackground
 import com.personal.samsungirremote.ui.theme.RemoteThemeSpec
 import com.personal.samsungirremote.ui.theme.remoteThemeSpec
 import com.personal.samsungirremote.vm.TvRemoteViewModel
-
-private val RedKey = Color(0xFFE53935)
-private val GreenKey = Color(0xFF43A047)
-private val YellowKey = Color(0xFFFDD835)
-private val BlueKey = Color(0xFF1E88E5)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,6 +62,8 @@ fun RemoteScreen(viewModel: TvRemoteViewModel, settings: AppSettings) {
     val haptics = LocalHapticFeedback.current
     val lastLabel = remember { mutableStateOf("") }
     val spec = remoteThemeSpec(settings.remoteTheme)
+    val layouts by viewModel.layouts.collectAsStateWithLifecycle()
+    val editRequest by viewModel.editRequest.collectAsStateWithLifecycle()
 
     val repeater = remember {
         HoldRepeater(
@@ -78,10 +76,29 @@ fun RemoteScreen(viewModel: TvRemoteViewModel, settings: AppSettings) {
     }
 
     var showDigits by rememberSaveable { mutableStateOf(false) }
-    var showExtras by rememberSaveable { mutableStateOf(false) }
-    val layouts by viewModel.layouts.collectAsStateWithLifecycle()
+    var pageName by rememberSaveable { mutableStateOf(LayoutPage.MAIN.key) }
+    var editMode by rememberSaveable { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    var confirmReset by remember { mutableStateOf(false) }
+
+    val page = LayoutPage.fromKey(pageName)
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val saved = layouts[SettingsRepository.layoutKey(settings.remoteTheme, landscape, page)]
+        ?: DefaultLayouts.forPage(page, landscape)
+    var draft by remember(page, landscape, settings.remoteTheme, saved) { mutableStateOf(saved) }
+    val shown = if (editMode) draft else saved
+
+    LaunchedEffect(editRequest) {
+        if (editRequest) {
+            draft = saved
+            editMode = true
+            selected = null
+            viewModel.consumeEditRequest()
+        }
+    }
 
     fun press(buttonId: String) {
+        if (editMode) return
         val code = viewModel.codeFor(buttonId) ?: return
         lastLabel.value = viewModel.labelFor(buttonId)
         if (settings.haptics) {
@@ -92,43 +109,86 @@ fun RemoteScreen(viewModel: TvRemoteViewModel, settings: AppSettings) {
 
     val onRelease: () -> Unit = { repeater.release() }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val landscape = maxWidth > maxHeight
-        val layout = layouts[SettingsRepository.layoutKey(settings.remoteTheme, landscape)]
-            ?: DefaultLayouts.forOrientation(landscape)
-        val horizontal = if (landscape) 12.dp else 16.dp
-        val vertical = if (landscape) 6.dp else 10.dp
+    fun leaveEditMode(save: Boolean) {
+        if (save) {
+            viewModel.saveLayout(settings.remoteTheme, landscape, page, draft)
+        }
+        editMode = false
+        selected = null
+    }
 
+    BackHandler(enabled = editMode) {
+        leaveEditMode(save = true)
+    }
+
+    Box(Modifier.fillMaxSize()) {
         RemoteThemeBackground(spec) {
             Column(
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = horizontal, vertical = vertical),
+                    .padding(
+                        horizontal = if (landscape) 12.dp else 16.dp,
+                        vertical = if (landscape) 6.dp else 10.dp
+                    ),
                 verticalArrangement = Arrangement.spacedBy(if (landscape) 8.dp else 10.dp)
             ) {
-                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                    val canvasWidth = maxWidth
-                    val canvasHeight = maxHeight
-                    layout.items.forEach { box ->
-                        LayoutSlot(
-                            box = box,
-                            canvasWidth = canvasWidth,
-                            canvasHeight = canvasHeight,
-                            spec = spec,
-                            landscape = landscape,
-                            extrasVisible = showExtras,
-                            onPress = ::press,
-                            onRelease = onRelease,
-                            onDigits = { showDigits = true },
-                            onToggleExtras = { showExtras = !showExtras }
-                        )
-                    }
+                if (editMode) {
+                    EditBar(
+                        spec = spec,
+                        page = page,
+                        onDone = { leaveEditMode(save = true) },
+                        onCancel = { leaveEditMode(save = false) },
+                        onReset = { confirmReset = true }
+                    )
+                } else if (page == LayoutPage.MORE) {
+                    MoreKeysHeader(spec = spec, onBack = { pageName = LayoutPage.MAIN.key })
                 }
-                AnimatedVisibility(visible = showExtras) {
-                    ExtrasKeys(onPress = ::press, onRelease = onRelease, spec = spec)
+
+                EditableCanvas(
+                    layout = shown,
+                    spec = spec,
+                    editMode = editMode,
+                    selected = selected,
+                    onSelect = { selected = it },
+                    onChange = { draft = it },
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                ) { id, isSelected ->
+                    RemoteKeyView(
+                        id = id,
+                        spec = spec,
+                        modifier = Modifier.fillMaxSize(),
+                        enabled = !editMode,
+                        onPress = { buttonId -> press(buttonId) },
+                        onRelease = onRelease,
+                        onOpenMoreKeys = {
+                            if (!editMode) {
+                                pageName = LayoutPage.MORE.key
+                                selected = null
+                            }
+                        },
+                        onOpenDigits = { if (!editMode) showDigits = true }
+                    )
                 }
             }
         }
+    }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text("Reset this layout?") },
+            text = { Text("Every key on this screen goes back to where it started. This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmReset = false
+                    draft = DefaultLayouts.forPage(page, landscape)
+                    viewModel.resetLayout(settings.remoteTheme, landscape, page)
+                }) { Text("Reset") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReset = false }) { Text("Keep it") }
+            }
+        )
     }
 
     if (showDigits) {
@@ -136,193 +196,61 @@ fun RemoteScreen(viewModel: TvRemoteViewModel, settings: AppSettings) {
             onDismissRequest = { showDigits = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
-            NumberPad(
-                spec = spec,
-                onPress = { buttonId ->
-                    press(buttonId)
-                    repeater.release()
-                }
-            )
+            NumberPad(spec = spec) { buttonId ->
+                press(buttonId)
+                repeater.release()
+            }
         }
     }
 }
 
 @Composable
-fun LayoutSlot(
-    box: KeyBox,
-    canvasWidth: Dp,
-    canvasHeight: Dp,
+private fun EditBar(
     spec: RemoteThemeSpec,
-    landscape: Boolean,
-    extrasVisible: Boolean,
-    onPress: (String) -> Unit,
-    onRelease: () -> Unit,
-    onDigits: () -> Unit,
-    onToggleExtras: () -> Unit
+    page: LayoutPage,
+    onDone: () -> Unit,
+    onCancel: () -> Unit,
+    onReset: () -> Unit
 ) {
-    Box(
+    Row(
         Modifier
-            .offset(x = canvasWidth * box.x, y = canvasHeight * box.y)
-            .size(width = canvasWidth * box.w, height = canvasHeight * box.h)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(spec.onBackground.copy(alpha = 0.10f))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        when (box.id) {
-            RemoteKeys.POWER -> KeyButton(
-                label = "Power",
-                onPressStart = { onPress(RemoteKeys.POWER) },
-                modifier = Modifier.fillMaxSize(),
-                icon = imageVectorFor(ButtonIcon.POWER),
-                minHeight = 0.dp,
-                onPressEnd = onRelease,
-                look = spec.accentKey
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "Editing ${if (page == LayoutPage.MORE) "More keys" else "remote"}",
+                style = MaterialTheme.typography.titleSmall,
+                color = spec.onBackground
             )
-
-            RemoteKeys.SOURCE -> KeyButton(
-                label = "Source",
-                onPressStart = { onPress(RemoteKeys.SOURCE) },
-                modifier = Modifier.fillMaxSize(),
-                icon = imageVectorFor(ButtonIcon.SOURCE),
-                minHeight = 0.dp,
-                onPressEnd = onRelease,
-                look = spec.key
-            )
-
-            RemoteKeys.MUTE -> KeyButton(
-                label = "Mute",
-                onPressStart = { onPress(RemoteKeys.MUTE) },
-                modifier = Modifier.fillMaxSize(),
-                icon = imageVectorFor(ButtonIcon.MUTE),
-                minHeight = 0.dp,
-                onPressEnd = onRelease,
-                look = spec.key
-            )
-
-            RemoteKeys.BACK -> KeyButton(
-                label = "Back",
-                onPressStart = { onPress(RemoteKeys.BACK) },
-                modifier = Modifier.fillMaxSize(),
-                icon = imageVectorFor(ButtonIcon.BACK),
-                minHeight = 0.dp,
-                onPressEnd = onRelease,
-                look = spec.key
-            )
-
-            RemoteKeys.HOME -> KeyButton(
-                label = "Home",
-                onPressStart = { onPress(RemoteKeys.HOME) },
-                modifier = Modifier.fillMaxSize(),
-                icon = imageVectorFor(ButtonIcon.HOME),
-                minHeight = 0.dp,
-                onPressEnd = onRelease,
-                look = spec.key
-            )
-
-            RemoteKeys.MENU -> KeyButton(
-                label = "Menu",
-                onPressStart = { onPress(RemoteKeys.MENU) },
-                modifier = Modifier.fillMaxSize(),
-                icon = imageVectorFor(ButtonIcon.MENU),
-                minHeight = 0.dp,
-                onPressEnd = onRelease,
-                look = spec.key
-            )
-
-            RemoteKeys.ROCKER_VOL -> Rocker(
-                title = "Vol",
-                upIcon = imageVectorFor(ButtonIcon.VOLUME_UP)!!,
-                downIcon = imageVectorFor(ButtonIcon.VOLUME_DOWN)!!,
-                modifier = Modifier.fillMaxSize(),
-                onUpPress = { onPress("volume_up") },
-                onDownPress = { onPress("volume_down") },
-                onRelease = onRelease,
-                containerLook = spec.rocker,
-                keyLook = spec.rockerKey
-            )
-
-            RemoteKeys.ROCKER_CH -> Rocker(
-                title = "Ch",
-                upIcon = imageVectorFor(ButtonIcon.CHANNEL_UP)!!,
-                downIcon = imageVectorFor(ButtonIcon.CHANNEL_DOWN)!!,
-                modifier = Modifier.fillMaxSize(),
-                onUpPress = { onPress("channel_up") },
-                onDownPress = { onPress("channel_down") },
-                onRelease = onRelease,
-                containerLook = spec.rocker,
-                keyLook = spec.rockerKey
-            )
-
-            RemoteKeys.DPAD -> DPad(
-                modifier = Modifier.fillMaxSize(),
-                onDirectionPress = onPress,
-                onRelease = onRelease,
-                ringLook = spec.dpadRing,
-                arrowLook = spec.dpadArrow,
-                okLook = spec.dpadOk
-            )
-
-            RemoteKeys.DIGITS -> KeyButton(
-                label = "123",
-                onPressStart = onDigits,
-                modifier = Modifier.fillMaxSize(),
-                minHeight = 0.dp,
-                look = spec.key
-            )
-
-            RemoteKeys.MORE -> KeyButton(
-                label = if (extrasVisible) "Fewer keys" else "More keys",
-                onPressStart = onToggleExtras,
-                modifier = Modifier.fillMaxSize(),
-                minHeight = 0.dp,
-                labelStyleIsSmall = true,
-                look = spec.key
+            Text(
+                text = "Drag a key, pull its corner handle to resize",
+                style = MaterialTheme.typography.bodySmall,
+                color = spec.onBackground.copy(alpha = 0.7f)
             )
         }
+        TextButton(onClick = onReset) { Text("Reset") }
+        TextButton(onClick = onCancel) { Text("Cancel") }
+        TextButton(onClick = onDone) { Text("Done", fontWeight = FontWeight.SemiBold) }
     }
 }
 
 @Composable
-private fun ExtrasKeys(onPress: (String) -> Unit, onRelease: () -> Unit, spec: RemoteThemeSpec) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ColourKey("Red", RedKey, { onPress("red") }, Modifier.weight(1f), onRelease)
-            ColourKey("Green", GreenKey, { onPress("green") }, Modifier.weight(1f), onRelease)
-            ColourKey("Yellow", YellowKey, { onPress("yellow") }, Modifier.weight(1f), onRelease)
-            ColourKey("Blue", BlueKey, { onPress("blue") }, Modifier.weight(1f), onRelease)
+private fun MoreKeysHeader(spec: RemoteThemeSpec, onBack: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = onBack) {
+            Text("‹ Remote", color = spec.onBackground)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KeyButton("Rew", { onPress("rewind") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.REWIND), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
-            KeyButton("Play", { onPress("play") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.PLAY), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
-            KeyButton("Pause", { onPress("pause") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.PAUSE), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
-            KeyButton("Stop", { onPress("stop") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.STOP), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
-            KeyButton("Fwd", { onPress("fast_forward") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.FORWARD), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KeyButton("Info", { onPress("info") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.INFO), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
-            KeyButton("Guide", { onPress("guide") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.GUIDE), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
-            KeyButton("Tools", { onPress("tools") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.TOOLS), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
-            KeyButton("Exit", { onPress("exit") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.EXIT), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
-        }
+        Text(
+            text = "More keys",
+            style = MaterialTheme.typography.titleSmall,
+            color = spec.onBackground.copy(alpha = 0.75f)
+        )
     }
-}
-
-@Composable
-private fun ColourKey(
-    label: String,
-    color: Color,
-    onPress: () -> Unit,
-    modifier: Modifier = Modifier,
-    onRelease: () -> Unit
-) {
-    KeyButton(
-        label = label,
-        onPressStart = onPress,
-        modifier = modifier,
-        containerColor = color,
-        contentColor = Color.Black,
-        shape = CircleShape,
-        minHeight = 48.dp,
-        labelStyleIsSmall = true,
-        onPressEnd = onRelease
-    )
 }
 
 @Composable

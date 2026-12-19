@@ -9,6 +9,7 @@ import com.personal.samsungirremote.data.ButtonOverride
 import com.personal.samsungirremote.data.Catalog
 import com.personal.samsungirremote.data.CustomButton
 import com.personal.samsungirremote.data.DefaultLayouts
+import com.personal.samsungirremote.data.LayoutPage
 import com.personal.samsungirremote.data.RemoteLayout
 import com.personal.samsungirremote.data.RemoteTheme
 import com.personal.samsungirremote.data.SettingsRepository
@@ -60,16 +61,27 @@ class TvRemoteViewModel(private val container: AppContainer) : ViewModel() {
     val layouts: StateFlow<Map<String, RemoteLayout>> = container.settings.layouts
 
     /** The arrangement the remote should draw right now. */
-    fun layoutFor(theme: RemoteTheme, landscape: Boolean): RemoteLayout =
-        layouts.value[SettingsRepository.layoutKey(theme, landscape)]
-            ?: DefaultLayouts.forOrientation(landscape)
+    fun layoutFor(theme: RemoteTheme, landscape: Boolean, page: LayoutPage): RemoteLayout =
+        layouts.value[SettingsRepository.layoutKey(theme, landscape, page)]
+            ?: DefaultLayouts.forPage(page, landscape)
 
-    fun saveLayout(theme: RemoteTheme, landscape: Boolean, layout: RemoteLayout) {
-        viewModelScope.launch { container.settings.setLayout(theme, landscape, layout) }
+    fun saveLayout(theme: RemoteTheme, landscape: Boolean, page: LayoutPage, layout: RemoteLayout) {
+        viewModelScope.launch { container.settings.setLayout(theme, landscape, page, layout) }
     }
 
-    fun resetLayout(theme: RemoteTheme, landscape: Boolean) {
-        viewModelScope.launch { container.settings.clearLayout(theme, landscape) }
+    fun resetLayout(theme: RemoteTheme, landscape: Boolean, page: LayoutPage) {
+        viewModelScope.launch { container.settings.clearLayout(theme, landscape, page) }
+    }
+
+    private val _editRequest = MutableStateFlow(false)
+    val editRequest: StateFlow<Boolean> = _editRequest
+
+    fun requestEditMode() {
+        _editRequest.value = true
+    }
+
+    fun consumeEditRequest() {
+        _editRequest.value = false
     }
 
     fun setDynamicColor(enabled: Boolean) {

@@ -21,7 +21,7 @@ class RemoteLayoutTest {
         layouts.forEach { (name, layout) ->
             val ids = layout.items.map { it.id }
             assertEquals("$name has duplicates", ids.size, ids.toSet().size)
-            RemoteKeys.all.forEach { id ->
+            RemoteKeys.main.forEach { id ->
                 assertNotNull("$name is missing $id", layout.boxFor(id))
             }
         }

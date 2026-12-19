@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -92,7 +91,7 @@ fun KeyButton(
         look?.hardShadow?.let { shadowColor ->
             Box(
                 Modifier
-                    .fillMaxSize()
+                    .matchParentSize()
                     .offset(y = 5.dp)
                     .clip(effectiveShape)
                     .background(shadowColor)
@@ -100,7 +99,7 @@ fun KeyButton(
         }
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .matchParentSize()
                 .then(if ((look?.shadow ?: 0.dp) > 0.dp) Modifier.shadow(look!!.shadow, effectiveShape) else Modifier)
                 .clip(effectiveShape)
                 .then(if (look?.brush != null) Modifier.background(look.brush) else Modifier.background(fill))
@@ -108,7 +107,6 @@ fun KeyButton(
                     if (look?.borderColor != null) Modifier.border(look.borderWidth, look.borderColor, effectiveShape)
                     else Modifier
                 )
-                .then(if (!enabled) Modifier.background(Color.Black.copy(alpha = 0.25f)) else Modifier)
                 .indication(interactionSource, ripple())
                 .pointerInput(enabled) {
                     if (!enabled) return@pointerInput
@@ -136,14 +134,14 @@ fun KeyButton(
                     Icon(
                         imageVector = icon,
                         contentDescription = label,
-                        tint = if (enabled) fg else fg.copy(alpha = 0.5f),
+                        tint = if (enabled) fg else fg.copy(alpha = 0.65f),
                         modifier = Modifier.size(24.dp)
                     )
                 }
                 if (showLabel) {
                     Text(
                         text = if (look?.uppercase == true) label.uppercase() else label,
-                        color = if (enabled) fg else fg.copy(alpha = 0.5f),
+                        color = if (enabled) fg else fg.copy(alpha = 0.65f),
                         style = textStyle,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = if (icon != null) 4.dp else 0.dp)

@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.personal.samsungirremote.BuildConfig
+import com.personal.samsungirremote.data.LayoutPage
 import com.personal.samsungirremote.data.RemoteTheme
 import com.personal.samsungirremote.data.ThemeMode
 import com.personal.samsungirremote.ui.theme.remoteThemeSpec
@@ -112,7 +113,13 @@ fun SettingsScreen(viewModel: TvRemoteViewModel, onEditLayout: () -> Unit = {}) 
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onEditLayout) { Text("Edit layout") }
-            OutlinedButton(onClick = { viewModel.resetLayout(settings.remoteTheme, false); viewModel.resetLayout(settings.remoteTheme, true) }) {
+            OutlinedButton(onClick = {
+                listOf(false, true).forEach { landscape ->
+                    listOf(LayoutPage.MAIN, LayoutPage.MORE).forEach { page ->
+                        viewModel.resetLayout(settings.remoteTheme, landscape, page)
+                    }
+                }
+            }) {
                 Text("Reset layout")
             }
         }
