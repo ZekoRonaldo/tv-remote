@@ -7,10 +7,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -28,19 +28,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.personal.samsungirremote.data.AppSettings
 import com.personal.samsungirremote.data.ButtonIcon
+import com.personal.samsungirremote.data.KeyBox
+import com.personal.samsungirremote.data.RemoteKeys
+import com.personal.samsungirremote.data.DefaultLayouts
+import com.personal.samsungirremote.data.RemoteLayout
+import com.personal.samsungirremote.data.SettingsRepository
 import com.personal.samsungirremote.ir.HoldRepeater
 import com.personal.samsungirremote.ui.components.DPad
 import com.personal.samsungirremote.ui.components.KeyButton
 import com.personal.samsungirremote.ui.components.Rocker
+import com.personal.samsungirremote.ui.theme.RemoteThemeBackground
+import com.personal.samsungirremote.ui.theme.RemoteThemeSpec
+import com.personal.samsungirremote.ui.theme.remoteThemeSpec
 import com.personal.samsungirremote.vm.TvRemoteViewModel
 
 private val RedKey = Color(0xFFE53935)
@@ -55,6 +65,7 @@ fun RemoteScreen(viewModel: TvRemoteViewModel, settings: AppSettings) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val lastLabel = remember { mutableStateOf("") }
+    val spec = remoteThemeSpec(settings.remoteTheme)
 
     val repeater = remember {
         HoldRepeater(
@@ -68,6 +79,7 @@ fun RemoteScreen(viewModel: TvRemoteViewModel, settings: AppSettings) {
 
     var showDigits by rememberSaveable { mutableStateOf(false) }
     var showExtras by rememberSaveable { mutableStateOf(false) }
+    val layouts by viewModel.layouts.collectAsStateWithLifecycle()
 
     fun press(buttonId: String) {
         val code = viewModel.codeFor(buttonId) ?: return
@@ -82,10 +94,40 @@ fun RemoteScreen(viewModel: TvRemoteViewModel, settings: AppSettings) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
-        if (landscape) {
-            LandscapeRemote(onPress = ::press, onRelease = onRelease, onDigits = { showDigits = true }, onToggleExtras = { showExtras = !showExtras }, extrasVisible = showExtras)
-        } else {
-            PortraitRemote(onPress = ::press, onRelease = onRelease, onDigits = { showDigits = true }, onToggleExtras = { showExtras = !showExtras }, extrasVisible = showExtras)
+        val layout = layouts[SettingsRepository.layoutKey(settings.remoteTheme, landscape)]
+            ?: DefaultLayouts.forOrientation(landscape)
+        val horizontal = if (landscape) 12.dp else 16.dp
+        val vertical = if (landscape) 6.dp else 10.dp
+
+        RemoteThemeBackground(spec) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = horizontal, vertical = vertical),
+                verticalArrangement = Arrangement.spacedBy(if (landscape) 8.dp else 10.dp)
+            ) {
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                    val canvasWidth = maxWidth
+                    val canvasHeight = maxHeight
+                    layout.items.forEach { box ->
+                        LayoutSlot(
+                            box = box,
+                            canvasWidth = canvasWidth,
+                            canvasHeight = canvasHeight,
+                            spec = spec,
+                            landscape = landscape,
+                            extrasVisible = showExtras,
+                            onPress = ::press,
+                            onRelease = onRelease,
+                            onDigits = { showDigits = true },
+                            onToggleExtras = { showExtras = !showExtras }
+                        )
+                    }
+                }
+                AnimatedVisibility(visible = showExtras) {
+                    ExtrasKeys(onPress = ::press, onRelease = onRelease, spec = spec)
+                }
+            }
         }
     }
 
@@ -95,6 +137,7 @@ fun RemoteScreen(viewModel: TvRemoteViewModel, settings: AppSettings) {
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
             NumberPad(
+                spec = spec,
                 onPress = { buttonId ->
                     press(buttonId)
                     repeater.release()
@@ -105,174 +148,139 @@ fun RemoteScreen(viewModel: TvRemoteViewModel, settings: AppSettings) {
 }
 
 @Composable
-private fun PortraitRemote(
+fun LayoutSlot(
+    box: KeyBox,
+    canvasWidth: Dp,
+    canvasHeight: Dp,
+    spec: RemoteThemeSpec,
+    landscape: Boolean,
+    extrasVisible: Boolean,
     onPress: (String) -> Unit,
     onRelease: () -> Unit,
     onDigits: () -> Unit,
-    onToggleExtras: () -> Unit,
-    extrasVisible: Boolean
+    onToggleExtras: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+    Box(
+        Modifier
+            .offset(x = canvasWidth * box.x, y = canvasHeight * box.y)
+            .size(width = canvasWidth * box.w, height = canvasHeight * box.h)
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KeyButton(
+        when (box.id) {
+            RemoteKeys.POWER -> KeyButton(
                 label = "Power",
-                onPressStart = { onPress("power") },
-                modifier = Modifier.weight(1f),
+                onPressStart = { onPress(RemoteKeys.POWER) },
+                modifier = Modifier.fillMaxSize(),
                 icon = imageVectorFor(ButtonIcon.POWER),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                onPressEnd = onRelease
+                minHeight = 0.dp,
+                onPressEnd = onRelease,
+                look = spec.accentKey
             )
-            KeyButton(
-                label = "Source",
-                onPressStart = { onPress("source") },
-                modifier = Modifier.weight(1f),
-                icon = imageVectorFor(ButtonIcon.SOURCE),
-                onPressEnd = onRelease
-            )
-            KeyButton(
-                label = "Mute",
-                onPressStart = { onPress("mute") },
-                modifier = Modifier.weight(1f),
-                icon = imageVectorFor(ButtonIcon.MUTE),
-                onPressEnd = onRelease
-            )
-        }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Rocker(
+            RemoteKeys.SOURCE -> KeyButton(
+                label = "Source",
+                onPressStart = { onPress(RemoteKeys.SOURCE) },
+                modifier = Modifier.fillMaxSize(),
+                icon = imageVectorFor(ButtonIcon.SOURCE),
+                minHeight = 0.dp,
+                onPressEnd = onRelease,
+                look = spec.key
+            )
+
+            RemoteKeys.MUTE -> KeyButton(
+                label = "Mute",
+                onPressStart = { onPress(RemoteKeys.MUTE) },
+                modifier = Modifier.fillMaxSize(),
+                icon = imageVectorFor(ButtonIcon.MUTE),
+                minHeight = 0.dp,
+                onPressEnd = onRelease,
+                look = spec.key
+            )
+
+            RemoteKeys.BACK -> KeyButton(
+                label = "Back",
+                onPressStart = { onPress(RemoteKeys.BACK) },
+                modifier = Modifier.fillMaxSize(),
+                icon = imageVectorFor(ButtonIcon.BACK),
+                minHeight = 0.dp,
+                onPressEnd = onRelease,
+                look = spec.key
+            )
+
+            RemoteKeys.HOME -> KeyButton(
+                label = "Home",
+                onPressStart = { onPress(RemoteKeys.HOME) },
+                modifier = Modifier.fillMaxSize(),
+                icon = imageVectorFor(ButtonIcon.HOME),
+                minHeight = 0.dp,
+                onPressEnd = onRelease,
+                look = spec.key
+            )
+
+            RemoteKeys.MENU -> KeyButton(
+                label = "Menu",
+                onPressStart = { onPress(RemoteKeys.MENU) },
+                modifier = Modifier.fillMaxSize(),
+                icon = imageVectorFor(ButtonIcon.MENU),
+                minHeight = 0.dp,
+                onPressEnd = onRelease,
+                look = spec.key
+            )
+
+            RemoteKeys.ROCKER_VOL -> Rocker(
                 title = "Vol",
                 upIcon = imageVectorFor(ButtonIcon.VOLUME_UP)!!,
                 downIcon = imageVectorFor(ButtonIcon.VOLUME_DOWN)!!,
-                modifier = Modifier
-                    .weight(0.24f)
-                    .fillMaxHeight(),
+                modifier = Modifier.fillMaxSize(),
                 onUpPress = { onPress("volume_up") },
                 onDownPress = { onPress("volume_down") },
-                onRelease = onRelease
+                onRelease = onRelease,
+                containerLook = spec.rocker,
+                keyLook = spec.rockerKey
             )
-            DPad(
-                modifier = Modifier
-                    .weight(0.52f)
-                    .fillMaxHeight(),
-                onDirectionPress = onPress,
-                onRelease = onRelease
-            )
-            Rocker(
+
+            RemoteKeys.ROCKER_CH -> Rocker(
                 title = "Ch",
                 upIcon = imageVectorFor(ButtonIcon.CHANNEL_UP)!!,
                 downIcon = imageVectorFor(ButtonIcon.CHANNEL_DOWN)!!,
-                modifier = Modifier
-                    .weight(0.24f)
-                    .fillMaxHeight(),
+                modifier = Modifier.fillMaxSize(),
                 onUpPress = { onPress("channel_up") },
                 onDownPress = { onPress("channel_down") },
-                onRelease = onRelease
+                onRelease = onRelease,
+                containerLook = spec.rocker,
+                keyLook = spec.rockerKey
             )
-        }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KeyButton("Back", { onPress("back") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.BACK), onPressEnd = onRelease)
-            KeyButton("Home", { onPress("home") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.HOME), onPressEnd = onRelease)
-            KeyButton("Menu", { onPress("menu") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.MENU), onPressEnd = onRelease)
-        }
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KeyButton("123", onDigits, Modifier.weight(1f), minHeight = 48.dp)
-            KeyButton(
-                label = if (extrasVisible) "Fewer keys" else "More keys",
-                onPressStart = onToggleExtras,
-                modifier = Modifier.weight(1f),
-                minHeight = 48.dp,
-                labelStyleIsSmall = true
+            RemoteKeys.DPAD -> DPad(
+                modifier = Modifier.fillMaxSize(),
+                onDirectionPress = onPress,
+                onRelease = onRelease,
+                ringLook = spec.dpadRing,
+                arrowLook = spec.dpadArrow,
+                okLook = spec.dpadOk
             )
-        }
 
-        AnimatedVisibility(visible = extrasVisible) {
-            ExtrasKeys(onPress = onPress, onRelease = onRelease)
-        }
-    }
-}
-
-@Composable
-private fun LandscapeRemote(
-    onPress: (String) -> Unit,
-    onRelease: () -> Unit,
-    onDigits: () -> Unit,
-    onToggleExtras: () -> Unit,
-    extrasVisible: Boolean
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(
-            modifier = Modifier.weight(0.28f).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            KeyButton("Power", { onPress("power") }, Modifier.fillMaxWidth().weight(1f), icon = imageVectorFor(ButtonIcon.POWER), minHeight = 0.dp, containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, onPressEnd = onRelease)
-            KeyButton("Source", { onPress("source") }, Modifier.fillMaxWidth().weight(1f), icon = imageVectorFor(ButtonIcon.SOURCE), minHeight = 0.dp, onPressEnd = onRelease)
-            KeyButton("Mute", { onPress("mute") }, Modifier.fillMaxWidth().weight(1f), icon = imageVectorFor(ButtonIcon.MUTE), minHeight = 0.dp, onPressEnd = onRelease)
-            KeyButton("Back", { onPress("back") }, Modifier.fillMaxWidth().weight(1f), icon = imageVectorFor(ButtonIcon.BACK), minHeight = 0.dp, onPressEnd = onRelease)
-            KeyButton("Home", { onPress("home") }, Modifier.fillMaxWidth().weight(1f), icon = imageVectorFor(ButtonIcon.HOME), minHeight = 0.dp, onPressEnd = onRelease)
-            KeyButton("Menu", { onPress("menu") }, Modifier.fillMaxWidth().weight(1f), icon = imageVectorFor(ButtonIcon.MENU), minHeight = 0.dp, onPressEnd = onRelease)
-        }
-
-        Box(modifier = Modifier.weight(0.44f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            DPad(modifier = Modifier.fillMaxSize(), onDirectionPress = onPress, onRelease = onRelease)
-        }
-
-        Column(
-            modifier = Modifier.weight(0.28f).fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Rocker(
-                    title = "Vol",
-                    upIcon = imageVectorFor(ButtonIcon.VOLUME_UP)!!,
-                    downIcon = imageVectorFor(ButtonIcon.VOLUME_DOWN)!!,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    onUpPress = { onPress("volume_up") },
-                    onDownPress = { onPress("volume_down") },
-                    onRelease = onRelease
-                )
-                Rocker(
-                    title = "Ch",
-                    upIcon = imageVectorFor(ButtonIcon.CHANNEL_UP)!!,
-                    downIcon = imageVectorFor(ButtonIcon.CHANNEL_DOWN)!!,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    onUpPress = { onPress("channel_up") },
-                    onDownPress = { onPress("channel_down") },
-                    onRelease = onRelease
-                )
-            }
-            KeyButton("123", onDigits, Modifier.fillMaxWidth().weight(0.5f), minHeight = 0.dp)
-            KeyButton(
-                label = if (extrasVisible) "Fewer keys" else "More keys",
-                onPressStart = onToggleExtras,
-                modifier = Modifier.fillMaxWidth().weight(0.5f),
+            RemoteKeys.DIGITS -> KeyButton(
+                label = "123",
+                onPressStart = onDigits,
+                modifier = Modifier.fillMaxSize(),
                 minHeight = 0.dp,
-                labelStyleIsSmall = true
+                look = spec.key
+            )
+
+            RemoteKeys.MORE -> KeyButton(
+                label = if (extrasVisible) "Fewer keys" else "More keys",
+                onPressStart = onToggleExtras,
+                modifier = Modifier.fillMaxSize(),
+                minHeight = 0.dp,
+                labelStyleIsSmall = true,
+                look = spec.key
             )
         }
     }
 }
 
 @Composable
-private fun ExtrasKeys(onPress: (String) -> Unit, onRelease: () -> Unit) {
+private fun ExtrasKeys(onPress: (String) -> Unit, onRelease: () -> Unit, spec: RemoteThemeSpec) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ColourKey("Red", RedKey, { onPress("red") }, Modifier.weight(1f), onRelease)
@@ -281,17 +289,17 @@ private fun ExtrasKeys(onPress: (String) -> Unit, onRelease: () -> Unit) {
             ColourKey("Blue", BlueKey, { onPress("blue") }, Modifier.weight(1f), onRelease)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KeyButton("Rew", { onPress("rewind") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.REWIND), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease)
-            KeyButton("Play", { onPress("play") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.PLAY), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease)
-            KeyButton("Pause", { onPress("pause") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.PAUSE), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease)
-            KeyButton("Stop", { onPress("stop") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.STOP), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease)
-            KeyButton("Fwd", { onPress("fast_forward") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.FORWARD), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease)
+            KeyButton("Rew", { onPress("rewind") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.REWIND), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
+            KeyButton("Play", { onPress("play") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.PLAY), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
+            KeyButton("Pause", { onPress("pause") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.PAUSE), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
+            KeyButton("Stop", { onPress("stop") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.STOP), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
+            KeyButton("Fwd", { onPress("fast_forward") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.FORWARD), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KeyButton("Info", { onPress("info") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.INFO), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease)
-            KeyButton("Guide", { onPress("guide") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.GUIDE), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease)
-            KeyButton("Tools", { onPress("tools") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.TOOLS), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease)
-            KeyButton("Exit", { onPress("exit") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.EXIT), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease)
+            KeyButton("Info", { onPress("info") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.INFO), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
+            KeyButton("Guide", { onPress("guide") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.GUIDE), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
+            KeyButton("Tools", { onPress("tools") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.TOOLS), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
+            KeyButton("Exit", { onPress("exit") }, Modifier.weight(1f), icon = imageVectorFor(ButtonIcon.EXIT), minHeight = 48.dp, labelStyleIsSmall = true, onPressEnd = onRelease, look = spec.key)
         }
     }
 }
@@ -318,7 +326,7 @@ private fun ColourKey(
 }
 
 @Composable
-private fun NumberPad(onPress: (String) -> Unit) {
+private fun NumberPad(spec: RemoteThemeSpec, onPress: (String) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -339,7 +347,8 @@ private fun NumberPad(onPress: (String) -> Unit) {
                         onPressStart = { onPress("digit_$digit") },
                         modifier = Modifier.weight(1f).height(64.dp),
                         minHeight = 0.dp,
-                        shape = RoundedCornerShape(18.dp)
+                        shape = RoundedCornerShape(18.dp),
+                        look = spec.key
                     )
                 }
             }
@@ -351,7 +360,8 @@ private fun NumberPad(onPress: (String) -> Unit) {
                 onPressStart = { onPress("digit_0") },
                 modifier = Modifier.weight(1f).height(64.dp),
                 minHeight = 0.dp,
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(18.dp),
+                look = spec.key
             )
             Spacer(Modifier.weight(1f))
         }

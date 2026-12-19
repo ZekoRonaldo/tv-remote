@@ -1,12 +1,12 @@
 package com.personal.samsungirremote.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -14,9 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
 import com.personal.samsungirremote.data.ButtonIcon
 import com.personal.samsungirremote.ui.imageVectorFor
+import com.personal.samsungirremote.ui.theme.KeyLook
 
 /**
  * The ring: four directions and OK in the middle. Sized to whichever of width or height
@@ -26,44 +28,41 @@ import com.personal.samsungirremote.ui.imageVectorFor
 fun DPad(
     modifier: Modifier = Modifier,
     onDirectionPress: (String) -> Unit,
-    onRelease: () -> Unit
+    onRelease: () -> Unit,
+    ringLook: KeyLook? = null,
+    arrowLook: KeyLook? = null,
+    okLook: KeyLook? = null
 ) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val diameter = if (maxWidth < maxHeight) maxWidth else maxHeight
         val arrow = diameter * 0.24f
         val center = diameter * 0.32f
+        val ringShape = ringLook?.shape ?: CircleShape
         Box(
             modifier = Modifier
                 .size(diameter)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainer),
+                .then(
+                    if ((ringLook?.shadow ?: 0.dp) > 0.dp) Modifier.shadow(ringLook!!.shadow, ringShape)
+                    else Modifier
+                )
+                .clip(ringShape)
+                .then(
+                    if (ringLook?.brush != null) Modifier.background(ringLook.brush)
+                    else Modifier.background(ringLook?.color ?: MaterialTheme.colorScheme.surfaceContainer)
+                )
+                .then(
+                    if (ringLook?.borderColor != null) Modifier.border(ringLook.borderWidth, ringLook.borderColor, ringShape)
+                    else Modifier
+                ),
             contentAlignment = Alignment.Center
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                KeyButton(
-                    label = "Up",
-                    onPressStart = { onDirectionPress("up") },
-                    modifier = Modifier.size(arrow),
-                    icon = imageVectorFor(ButtonIcon.UP),
-                    shape = CircleShape,
-                    minHeight = 0.dp,
-                    showLabel = false,
-                    onPressEnd = onRelease
-                )
+                DirectionKey("Up", ButtonIcon.UP, arrow, onDirectionPress, onRelease, arrowLook)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    KeyButton(
-                        label = "Left",
-                        onPressStart = { onDirectionPress("left") },
-                        modifier = Modifier.size(arrow),
-                        icon = imageVectorFor(ButtonIcon.LEFT),
-                        shape = CircleShape,
-                        minHeight = 0.dp,
-                        showLabel = false,
-                        onPressEnd = onRelease
-                    )
+                    DirectionKey("Left", ButtonIcon.LEFT, arrow, onDirectionPress, onRelease, arrowLook)
                     KeyButton(
                         label = "OK",
                         onPressStart = { onDirectionPress("ok") },
@@ -73,30 +72,35 @@ fun DPad(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                         labelStyleIsSmall = true,
-                        onPressEnd = onRelease
+                        onPressEnd = onRelease,
+                        look = okLook
                     )
-                    KeyButton(
-                        label = "Right",
-                        onPressStart = { onDirectionPress("right") },
-                        modifier = Modifier.size(arrow),
-                        icon = imageVectorFor(ButtonIcon.RIGHT),
-                        shape = CircleShape,
-                        minHeight = 0.dp,
-                        showLabel = false,
-                        onPressEnd = onRelease
-                    )
+                    DirectionKey("Right", ButtonIcon.RIGHT, arrow, onDirectionPress, onRelease, arrowLook)
                 }
-                KeyButton(
-                    label = "Down",
-                    onPressStart = { onDirectionPress("down") },
-                    modifier = Modifier.size(arrow),
-                    icon = imageVectorFor(ButtonIcon.DOWN),
-                    shape = CircleShape,
-                    minHeight = 0.dp,
-                    showLabel = false,
-                    onPressEnd = onRelease
-                )
+                DirectionKey("Down", ButtonIcon.DOWN, arrow, onDirectionPress, onRelease, arrowLook)
             }
         }
     }
+}
+
+@Composable
+private fun DirectionKey(
+    label: String,
+    icon: ButtonIcon,
+    size: androidx.compose.ui.unit.Dp,
+    onDirectionPress: (String) -> Unit,
+    onRelease: () -> Unit,
+    look: KeyLook?
+) {
+    KeyButton(
+        label = label,
+        onPressStart = { onDirectionPress(label.lowercase()) },
+        modifier = Modifier.size(size),
+        icon = imageVectorFor(icon),
+        shape = CircleShape,
+        minHeight = 0.dp,
+        showLabel = false,
+        onPressEnd = onRelease,
+        look = look
+    )
 }

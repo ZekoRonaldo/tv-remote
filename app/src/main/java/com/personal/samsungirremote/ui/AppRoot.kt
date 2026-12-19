@@ -52,6 +52,7 @@ private const val ROUTE_SCANNER = "scanner"
 private const val ROUTE_MACROS = "macros"
 private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_DIAGNOSTICS = "diagnostics"
+private const val ROUTE_LAYOUT = "layout"
 
 private data class Destination(val route: String, val label: String)
 
@@ -146,7 +147,17 @@ fun AppRoot(container: AppContainer, settings: AppSettings) {
                     MacrosScreen(viewModel = viewModel)
                 }
                 composable(ROUTE_SETTINGS) {
-                    SettingsScreen(viewModel = viewModel)
+                    SettingsScreen(
+                        viewModel = viewModel,
+                        onEditLayout = { navController.navigate(ROUTE_LAYOUT) { launchSingleTop = true } }
+                    )
+                }
+                composable(ROUTE_LAYOUT) {
+                    LayoutEditorScreen(
+                        viewModel = viewModel,
+                        settings = settings,
+                        onDone = { navController.popBackStack() }
+                    )
                 }
                 composable(ROUTE_DIAGNOSTICS) {
                     DiagnosticsScreen(

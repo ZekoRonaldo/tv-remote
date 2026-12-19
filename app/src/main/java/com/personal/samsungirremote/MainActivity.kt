@@ -6,12 +6,14 @@ import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.personal.samsungirremote.data.AppContainer
 import com.personal.samsungirremote.ir.Samsung32
 import com.personal.samsungirremote.ui.AppRoot
 import com.personal.samsungirremote.ui.theme.TvRemoteTheme
+import com.personal.samsungirremote.ui.theme.appColorScheme
 
 class MainActivity : ComponentActivity() {
 
@@ -27,7 +29,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by container.settings.settings.collectAsStateWithLifecycle()
             TvRemoteTheme(mode = settings.themeMode, dynamicColor = settings.dynamicColor) {
-                AppRoot(container = container, settings = settings)
+                MaterialTheme(colorScheme = appColorScheme(settings.remoteTheme)) {
+                    AppRoot(container = container, settings = settings)
+                }
             }
         }
     }

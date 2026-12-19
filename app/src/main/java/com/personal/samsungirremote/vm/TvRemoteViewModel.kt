@@ -8,6 +8,10 @@ import com.personal.samsungirremote.data.BackupFile
 import com.personal.samsungirremote.data.ButtonOverride
 import com.personal.samsungirremote.data.Catalog
 import com.personal.samsungirremote.data.CustomButton
+import com.personal.samsungirremote.data.DefaultLayouts
+import com.personal.samsungirremote.data.RemoteLayout
+import com.personal.samsungirremote.data.RemoteTheme
+import com.personal.samsungirremote.data.SettingsRepository
 import com.personal.samsungirremote.data.Macro
 import com.personal.samsungirremote.data.RemoteButton
 import com.personal.samsungirremote.data.ThemeMode
@@ -47,6 +51,25 @@ class TvRemoteViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { container.settings.setThemeMode(mode) }
+    }
+
+    fun setRemoteTheme(theme: RemoteTheme) {
+        viewModelScope.launch { container.settings.setRemoteTheme(theme) }
+    }
+
+    val layouts: StateFlow<Map<String, RemoteLayout>> = container.settings.layouts
+
+    /** The arrangement the remote should draw right now. */
+    fun layoutFor(theme: RemoteTheme, landscape: Boolean): RemoteLayout =
+        layouts.value[SettingsRepository.layoutKey(theme, landscape)]
+            ?: DefaultLayouts.forOrientation(landscape)
+
+    fun saveLayout(theme: RemoteTheme, landscape: Boolean, layout: RemoteLayout) {
+        viewModelScope.launch { container.settings.setLayout(theme, landscape, layout) }
+    }
+
+    fun resetLayout(theme: RemoteTheme, landscape: Boolean) {
+        viewModelScope.launch { container.settings.clearLayout(theme, landscape) }
     }
 
     fun setDynamicColor(enabled: Boolean) {

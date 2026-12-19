@@ -4,7 +4,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -27,17 +34,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.personal.samsungirremote.BuildConfig
+import com.personal.samsungirremote.data.RemoteTheme
 import com.personal.samsungirremote.data.ThemeMode
+import com.personal.samsungirremote.ui.theme.remoteThemeSpec
 import com.personal.samsungirremote.vm.TvRemoteViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun SettingsScreen(viewModel: TvRemoteViewModel) {
+fun SettingsScreen(viewModel: TvRemoteViewModel, onEditLayout: () -> Unit = {}) {
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -87,6 +97,28 @@ fun SettingsScreen(viewModel: TvRemoteViewModel) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Text("Theme", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = "One theme covers the whole app: the remote, this screen, macros, learn and the scanner. Each theme keeps its own key layout.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        RemoteTheme.entries.forEach { theme ->
+            ThemeRow(
+                theme = theme,
+                selected = settings.remoteTheme == theme,
+                onClick = { viewModel.setRemoteTheme(theme) }
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onEditLayout) { Text("Edit layout") }
+            OutlinedButton(onClick = { viewModel.resetLayout(settings.remoteTheme, false); viewModel.resetLayout(settings.remoteTheme, true) }) {
+                Text("Reset layout")
+            }
+        }
+
+        HorizontalDivider()
+
         Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ThemeMode.entries.forEach { mode ->
@@ -172,6 +204,41 @@ fun SettingsScreen(viewModel: TvRemoteViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+private fun ThemeRow(theme: RemoteTheme, selected: Boolean, onClick: () -> Unit) {
+    val spec = remoteThemeSpec(theme)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .then(
+                if (selected) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
+                else Modifier.border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+            )
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(spec.background)
+                .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
+        )
+        Column(Modifier.weight(1f)) {
+            Text(theme.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(
+                theme.blurb,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        RadioButton(selected = selected, onClick = onClick)
     }
 }
 

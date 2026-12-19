@@ -1,6 +1,7 @@
 package com.personal.samsungirremote.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,8 +11,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.personal.samsungirremote.ui.theme.KeyLook
 
 /** A vertical pill rocker: two keys in one rounded column, like the volume bar on a remote. */
 @Composable
@@ -22,12 +25,17 @@ fun Rocker(
     modifier: Modifier = Modifier,
     onUpPress: () -> Unit,
     onDownPress: () -> Unit,
-    onRelease: () -> Unit
+    onRelease: () -> Unit,
+    containerLook: KeyLook? = null,
+    keyLook: KeyLook? = null
 ) {
+    val shape = containerLook?.shape ?: RoundedCornerShape(50)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .then(if ((containerLook?.shadow ?: 0.dp) > 0.dp) Modifier.shadow(containerLook!!.shadow, shape) else Modifier)
+            .clip(shape)
+            .then(if (containerLook?.brush != null) Modifier.background(containerLook.brush) else Modifier.background(containerLook?.color ?: MaterialTheme.colorScheme.surfaceContainer))
+            .then(if (containerLook?.borderColor != null) Modifier.border(containerLook.borderWidth, containerLook.borderColor, shape) else Modifier)
             .padding(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -41,7 +49,8 @@ fun Rocker(
             shape = RoundedCornerShape(50),
             minHeight = 0.dp,
             labelStyleIsSmall = true,
-            onPressEnd = onRelease
+            onPressEnd = onRelease,
+            look = keyLook
         )
         KeyButton(
             label = "$title -",
@@ -53,7 +62,8 @@ fun Rocker(
             shape = RoundedCornerShape(50),
             minHeight = 0.dp,
             labelStyleIsSmall = true,
-            onPressEnd = onRelease
+            onPressEnd = onRelease,
+            look = keyLook
         )
     }
 }

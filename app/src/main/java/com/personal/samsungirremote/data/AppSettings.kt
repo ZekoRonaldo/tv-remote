@@ -11,6 +11,7 @@ enum class ThemeMode {
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val remoteTheme: RemoteTheme = RemoteTheme.GLASS,
     val dynamicColor: Boolean = false,
     val haptics: Boolean = true,
     val keepScreenOn: Boolean = false,
