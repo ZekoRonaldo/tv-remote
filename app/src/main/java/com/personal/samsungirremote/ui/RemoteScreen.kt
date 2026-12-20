@@ -182,7 +182,6 @@ fun RemoteScreen(viewModel: TvRemoteViewModel, settings: AppSettings) {
                 TextButton(onClick = {
                     confirmReset = false
                     draft = DefaultLayouts.forPage(page, landscape)
-                    viewModel.resetLayout(settings.remoteTheme, landscape, page)
                 }) { Text("Reset") }
             },
             dismissButton = {

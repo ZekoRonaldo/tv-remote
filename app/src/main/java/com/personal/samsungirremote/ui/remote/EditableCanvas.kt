@@ -4,7 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
@@ -85,7 +86,12 @@ fun EditableCanvas(
                         if (editMode) {
                             Modifier
                                 .pointerInput(box.id) {
-                                    detectTapGestures(onTap = { onSelect(box.id) })
+                                    // Observe the press without consuming it, so selection and
+                                    // the long-press drag below both work on the same touch.
+                                    awaitEachGesture {
+                                        awaitFirstDown(requireUnconsumed = false)
+                                        onSelect(box.id)
+                                    }
                                 }
                                 .pointerInput(box.id) {
                                     var baseX = 0f
