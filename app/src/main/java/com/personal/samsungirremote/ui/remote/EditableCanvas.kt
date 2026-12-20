@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,6 +81,7 @@ fun EditableCanvas(
 
             Box(
                 Modifier
+                    .testTag("key_" + box.id)
                     .offset(x = touchX, y = touchY)
                     .size(width = touchW, height = touchH)
                     .then(
